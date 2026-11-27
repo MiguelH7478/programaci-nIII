@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18201c">
+  <meta name="description" content="Agenda, clientes y operación diaria de Barbería Norte.">
+  <title>{% block title %}Panel{% endblock %} · Barbería Norte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="Barbería Norte, ir al panel">
+        <span class="brand-mark" aria-hidden="true"><span>B</span><span>N</span></span>
+        <span class="brand-copy"><strong>BARBERÍA</strong><em>NORTE · EST. 2018</em></span>
+      </a>
+      <div class="sidebar-label">OPERACIÓN</div>
+      <nav class="primary-nav">
+        <a class="nav-link {{ 'active' if request.endpoint == 'index' else '' }}" href="{{ url_for('index') }}"><span class="nav-icon">◫</span><span>Panel</span></a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['citas', 'nueva_cita', 'editar_cita'] else '' }}" href="{{ url_for('citas') }}"><span class="nav-icon">▦</span><span>Agenda</span><span class="nav-arrow">↗</span></a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['clientes', 'crear_cliente', 'editar_cliente', 'cambiar_estado_cliente'] else '' }}" href="{{ url_for('clientes') }}"><span class="nav-icon">◉</span><span>Clientes</span></a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['servicios', 'crear_servicio', 'editar_servicio', 'cambiar_estado_servicio'] else '' }}" href="{{ url_for('servicios') }}"><span class="nav-icon">✳</span><span>Servicios</span></a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['barberos', 'crear_barbero', 'editar_barbero', 'cambiar_estado_barbero'] else '' }}" href="{{ url_for('barberos') }}"><span class="nav-icon">⌁</span><span>Barberos</span></a>
+      </nav>
+      <div class="sidebar-label sidebar-label-spaced">NEGOCIO</div>
+      <nav class="primary-nav">
+        <a class="nav-link {{ 'active' if request.endpoint == 'reportes' else '' }}" href="{{ url_for('reportes') }}"><span class="nav-icon">▥</span><span>Reportes</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="open-status"><span class="status-dot"></span><span><strong>Tu taller, en orden</strong><small>Agenda y equipo al día</small></span></div>
+        <div class="sidebar-footer">Barbería Norte <span>·</span> Control de operación</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>BARBERÍA NORTE</span><span class="breadcrumb-slash">/</span><strong>{% block crumb %}Panel{% endblock %}</strong></div>
+        <div class="topbar-actions">
+          <a class="topbar-report" href="{{ url_for('reportes') }}"><span aria-hidden="true">▥</span> Reportes</a>
+          <a class="avatar" href="{{ url_for('barberos') }}" title="Equipo de barberos">BN</a>
+        </div>
+      </header>
+      <div class="page-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}<div class="flash-stack" aria-live="polite">{% for category, message in messages %}<div class="flash flash-{{ category }}"><span>{{ '✓' if category == 'success' else '!' }}</span>{{ message }}<button type="button" aria-label="Cerrar aviso" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </div>
+      <footer class="page-footer"><span>BARBERÍA NORTE</span><span>Oficio, detalle y buen tiempo.</span></footer>
+    </main>
+  </div>
+  <nav class="mobile-nav" aria-label="Navegación móvil">
+    <a class="{{ 'active' if request.endpoint == 'index' else '' }}" href="{{ url_for('index') }}"><span>◫</span>Inicio</a>
+    <a class="{{ 'active' if request.endpoint in ['citas', 'nueva_cita', 'editar_cita'] else '' }}" href="{{ url_for('citas') }}"><span>▦</span>Agenda</a>
+    <a class="{{ 'active' if request.endpoint in ['clientes', 'crear_cliente', 'editar_cliente'] else '' }}" href="{{ url_for('clientes') }}"><span>◉</span>Clientes</a>
+    <a class="{{ 'active' if request.endpoint in ['servicios', 'crear_servicio', 'editar_servicio'] else '' }}" href="{{ url_for('servicios') }}"><span>✳</span>Servicios</a>
+    <a class="{{ 'active' if request.endpoint in ['barberos', 'crear_barbero', 'editar_barbero'] else '' }}" href="{{ url_for('barberos') }}"><span>⌁</span>Equipo</a>
+  </nav>
+</body>
+</html>

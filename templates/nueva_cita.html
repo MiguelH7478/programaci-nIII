@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% set is_edit = appointment is not none %}
+{% block title %}{{ 'Editar cita' if is_edit else 'Nueva cita' }}{% endblock %}{% block crumb %}<a href="{{ url_for('citas') }}">Agenda</a><span class="breadcrumb-slash">/</span>{{ 'Editar cita' if is_edit else 'Nueva cita' }}{% endblock %}
+{% block content %}
+<section class="page-heading page-heading-compact"><div><div class="eyebrow"><span class="eyebrow-line"></span> {{ 'AJUSTA LOS DETALLES' if is_edit else 'RESERVA UN ESPACIO' }}</div><h1>{{ 'Editar' if is_edit else 'Nueva' }} <span>cita</span></h1><p class="lead">{{ 'Actualiza los datos y revisa el horario antes de guardar.' if is_edit else 'Un buen servicio empieza con el tiempo bien reservado.' }}</p></div><a class="text-link back-link" href="{{ url_for('citas') }}">← Volver a agenda</a></section>
+<div class="form-layout"><form class="form-card appointment-form" method="post" data-appointment-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if error %}<div class="inline-error" role="alert"><span>!</span>{{ error }}</div>{% endif %}
+  <div class="form-section-title"><span>01</span><div><strong>Quién y con quién</strong><small>Elige el cliente y la silla que le atenderá.</small></div></div>
+  <div class="form-grid">
+    <label class="field field-full"><span>Cliente <b>*</b></span><select required name="client_id"><option value="">Selecciona un cliente</option>{% for client in clients %}<option value="{{ client.id }}" {{ 'selected' if ((form_values.get('client_id') if form_values else (appointment.client_id if appointment else ''))|string == client.id|string) else '' }}>{{ client.name }} · {{ client.phone }}</option>{% endfor %}</select><small class="field-helper">¿Es nuevo? <a href="{{ url_for('clientes') }}">Regístralo en clientes ↗</a></small></label>
+    <label class="field"><span>Barbero <b>*</b></span><select required name="barber_id"><option value="">Selecciona barbero</option>{% for barber in barbers %}<option value="{{ barber.id }}" {{ 'selected' if ((form_values.get('barber_id') if form_values else (appointment.barber_id if appointment else ''))|string == barber.id|string) else '' }}>{{ barber.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Servicio <b>*</b></span><select required name="service_id" data-service-select><option value="">Selecciona servicio</option>{% for service in services %}<option value="{{ service.id }}" data-duration="{{ service.duration_min }}" data-price="{{ service.price }}" {{ 'selected' if ((form_values.get('service_id') if form_values else (appointment.service_id if appointment else ''))|string == service.id|string) else '' }}>{{ service.name }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="form-section-title form-section-spaced"><span>02</span><div><strong>Cuándo y cuánto</strong><small>Se revisará que el barbero no tenga otra cita a esa hora.</small></div></div>
+  <div class="form-grid">
+    <label class="field"><span>Fecha y hora <b>*</b></span><input required type="datetime-local" name="starts_at" value="{{ (form_values.get('starts_at') if form_values else now_value) }}"></label>
+    <label class="field"><span>Duración <b>*</b></span><div class="input-suffix"><input required type="number" min="10" max="480" step="5" name="duration_min" value="{{ form_values.get('duration_min') if form_values else (appointment.duration_min if appointment else '') }}" placeholder="45" data-duration-input><span>min</span></div></label>
+    <label class="field field-full"><span>Precio <b>*</b></span><div class="input-suffix input-money"><span>$</span><input required type="number" min="0" max="999999.99" step="0.01" name="price" value="{{ form_values.get('price') if form_values else (appointment.price if appointment else '') }}" placeholder="280.00" data-price-input></div><small class="field-helper">Se guarda el importe de esta cita aunque después cambie el precio del servicio.</small></label>
+  </div>
+  <label class="field notes-field"><span>Notas para el equipo</span><textarea name="notes" maxlength="1000" rows="3" placeholder="Preferencias o detalles útiles">{{ form_values.get('notes') if form_values else (appointment.notes if appointment else '') }}</textarea></label>
+  <div class="form-actions"><a class="button button-ghost" href="{{ url_for('citas') }}">Descartar</a><button class="button button-primary" type="submit">{{ 'Guardar cambios' if is_edit else 'Confirmar cita' }} <span>↗</span></button></div>
+</form>
+<aside class="form-aside"><div class="aside-illustration"><div class="aside-mark">BN</div><span class="aside-rule"></span><span class="aside-caption">EL TIEMPO TAMBIÉN ES OFICIO</span></div><div class="aside-copy"><h3>Un turno <em>bien pensado</em></h3><p>Reservamos el espacio justo para que cada cliente disfrute el servicio sin prisas.</p><div class="aside-note"><span>i</span><p>Los horarios superpuestos para un mismo barbero no se pueden guardar.</p></div></div></aside></div>
+{% endblock %}

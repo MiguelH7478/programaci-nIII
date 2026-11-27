@@ -1,0 +1,12 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": ["*.py", "tests/*.py"],
+  "executionEnvironments": [
+    {
+      "root": ".",
+      "extraPaths": [".", ".venv/lib/python3.12/site-packages"]
+    }
+  ],
+  "typeCheckingMode": "basic"
+}

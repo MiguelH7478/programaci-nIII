@@ -1,0 +1,2 @@
+# Archivo conservado por compatibilidad con el repositorio original.
+# Instalar desde requirements.txt.

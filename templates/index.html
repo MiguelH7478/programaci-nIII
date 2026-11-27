@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Panel{% endblock %}{% block crumb %}Panel{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div><div class="eyebrow"><span class="eyebrow-line"></span> TU DÍA, EN FOCO</div><h1>La agenda, <span>bajo control.</span></h1><p class="lead">Buen trabajo empieza con un buen ritmo. Aquí está el pulso de hoy.</p></div>
+  <a class="button button-primary" href="{{ url_for('nueva_cita') }}"><span class="button-plus">＋</span> Agendar una cita</a>
+</section>
+<section class="summary-grid" aria-label="Resumen del día">
+  <article class="summary-card summary-card-featured"><div class="summary-label">CITAS EN AGENDA <span class="summary-icon">▦</span></div><div class="summary-value">{{ '%02d'|format(today_count) }}</div><div class="summary-note"><span class="mini-accent"></span> {{ today|fecha_larga }}</div></article>
+  <article class="summary-card"><div class="summary-label">INGRESO DEL DÍA <span class="summary-icon">↗</span></div><div class="summary-value summary-money">{{ completed_revenue|money }}</div><div class="summary-note">Solo servicios completados</div></article>
+  <article class="summary-card"><div class="summary-label">CLIENTES ACTIVOS <span class="summary-icon">◉</span></div><div class="summary-value">{{ '%02d'|format(active_clients) }}</div><div class="summary-note">Personas en tu agenda</div></article>
+  <article class="summary-card"><div class="summary-label">BARBEROS EN TURNO <span class="summary-icon">⌁</span></div><div class="summary-value">{{ '%02d'|format(active_barbers) }}</div><div class="summary-note">Equipo listo para recibir</div></article>
+</section>
+<section class="section-heading-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> EL RITMO DE HOY</div><h2>Agenda del día</h2></div><a class="text-link" href="{{ url_for('citas', fecha=today.isoformat()) }}">Ver agenda completa <span>↗</span></a></section>
+{% if appointments %}
+<div class="schedule-list">
+  {% for appointment in appointments %}
+  <article class="schedule-item {{ 'schedule-muted' if appointment.status == 'cancelada' else '' }}">
+    <div class="schedule-time"><strong>{{ appointment.starts_at.strftime('%H:%M') }}</strong><span>{{ appointment.duration_min }} min</span></div>
+    <div class="schedule-track"><span class="timeline-dot {{ 'dot-' + appointment.status }}"></span></div>
+    <div class="schedule-main"><div class="schedule-client">{{ appointment.client.name }}<span class="status-pill status-{{ appointment.status }}">{{ statuses[appointment.status] }}</span></div><div class="schedule-details">{{ appointment.service.name }} <span>·</span> {{ appointment.barber.name }}</div></div>
+    <div class="schedule-price">{{ appointment.price|money }}</div>
+    <div class="schedule-actions"><a class="icon-action" href="{{ url_for('editar_cita', appointment_id=appointment.id) }}" aria-label="Editar cita de {{ appointment.client.name }}" title="Editar">↗</a>
+      {% if appointment.status not in ['completada', 'cancelada'] %}<form method="post" action="{{ url_for('cambiar_estado_cita', appointment_id=appointment.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="status" value="completada"><button class="icon-action icon-action-check" type="submit" aria-label="Marcar cita como completada" title="Completar">✓</button></form>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><div class="empty-mark">✳</div><h3>Un espacio para empezar</h3><p>Todavía no hay citas en la agenda de hoy.</p><a class="button button-secondary" href="{{ url_for('nueva_cita') }}">Agendar primera cita <span>↗</span></a></div>
+{% endif %}
+<section class="bottom-cta"><div class="bottom-cta-mark">BN</div><div><strong>Cada silla, en su hora.</strong><p>Cuida el ritmo del equipo y deja que el oficio haga el resto.</p></div><a href="{{ url_for('reportes') }}">Ver rendimiento <span>↗</span></a></section>
+{% endblock %}
