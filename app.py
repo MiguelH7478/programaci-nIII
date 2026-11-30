@@ -1,6 +1,7 @@
 """Sistema de Barbería: panel, agenda, catálogos y reportes."""
 from __future__ import annotations
 
+import io
 import os
 import re
 import secrets
@@ -9,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -17,6 +18,8 @@ from db import Base, SessionLocal, engine
 from models import AppMeta, Appointment, Barber, Client, Service
 
 app = Flask(__name__)
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax").strip()
 if COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
     COOKIE_SAMESITE = "Lax"
@@ -65,6 +68,16 @@ STATUSES = {
 }
 ACTIVE_APPOINTMENT_STATUSES = ("confirmada", "en_curso")
 SEED_KEY = "demo_seed_v1"
+BOOKING_SLOT_MIN = 15
+DEFAULT_BUSINESS_HOURS = {
+    0: ("09:00", "18:00"),  # lunes
+    1: ("09:00", "18:00"),
+    2: ("09:00", "18:00"),
+    3: ("09:00", "18:00"),
+    4: ("09:00", "18:00"),
+    5: ("09:00", "16:00"),  # sábado
+    6: None,  # domingo cerrado
+}
 
 
 def business_now() -> datetime:
@@ -230,6 +243,12 @@ def _get_reference_data(db, appointment: Appointment | None = None):
     return clients, barbers, services
 
 
+def _overlaps(starts_at: datetime, duration_min: int, existing: Appointment) -> bool:
+    ends_at = starts_at + timedelta(minutes=duration_min)
+    existing_ends_at = existing.starts_at + timedelta(minutes=existing.duration_min)
+    return existing.starts_at < ends_at and existing_ends_at > starts_at
+
+
 def _has_overlap(db, barber_id: int, starts_at: datetime, duration_min: int, exclude_id: int | None = None) -> bool:
     ends_at = starts_at + timedelta(minutes=duration_min)
     # El máximo permitido es 8 horas; se incluyen citas previas que pudieran cruzar medianoche.
@@ -243,10 +262,123 @@ def _has_overlap(db, barber_id: int, starts_at: datetime, duration_min: int, exc
     if exclude_id is not None:
         query = query.where(Appointment.id != exclude_id)
     for existing in db.scalars(query).all():
-        existing_ends_at = existing.starts_at + timedelta(minutes=existing.duration_min)
-        if existing.starts_at < ends_at and existing_ends_at > starts_at:
+        if _overlaps(starts_at, duration_min, existing):
             return True
     return False
+
+
+def _business_hours_for(day: date):
+    if os.getenv("BARBERIA_ALWAYS_OPEN", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return ("00:00", "23:59")
+    return DEFAULT_BUSINESS_HOURS.get(day.weekday())
+
+
+def _parse_time_hhmm(raw: str | None, label: str) -> time:
+    try:
+        return datetime.strptime((raw or "").strip(), "%H:%M").time()
+    except ValueError:
+        raise ValueError(f"{label}: hora no válida.")
+
+
+def _within_business_hours(starts_at: datetime, duration_min: int) -> bool:
+    hours = _business_hours_for(starts_at.date())
+    if not hours:
+        return False
+    open_t = _parse_time_hhmm(hours[0], "Apertura")
+    close_t = _parse_time_hhmm(hours[1], "Cierre")
+    start_t = starts_at.time()
+    end_dt = starts_at + timedelta(minutes=duration_min)
+    if end_dt.date() != starts_at.date():
+        return False
+    return start_t >= open_t and end_dt.time() <= close_t and datetime.combine(starts_at.date(), open_t) <= starts_at
+
+
+def _slot_label(dt: datetime) -> str:
+    return dt.strftime("%H:%M")
+
+
+def _collect_day_appointments(db, day: date, barber_ids: list[int]) -> dict[int, list[Appointment]]:
+    if not barber_ids:
+        return {}
+    start_at = datetime.combine(day, time.min)
+    end_at = start_at + timedelta(days=1)
+    rows = db.scalars(
+        select(Appointment).where(
+            Appointment.barber_id.in_(barber_ids),
+            Appointment.status != "cancelada",
+            Appointment.starts_at >= start_at - timedelta(hours=8),
+            Appointment.starts_at < end_at,
+        ).order_by(Appointment.starts_at)
+    ).all()
+    grouped: dict[int, list[Appointment]] = defaultdict(list)
+    for row in rows:
+        grouped[row.barber_id].append(row)
+    return grouped
+
+
+def _barber_slots_for_day(barber: Barber, day: date, duration_min: int, existing: list[Appointment], now: datetime) -> list[dict]:
+    hours = _business_hours_for(day)
+    if not hours or not barber.active:
+        return []
+    open_dt = datetime.combine(day, _parse_time_hhmm(hours[0], "Apertura"))
+    close_dt = datetime.combine(day, _parse_time_hhmm(hours[1], "Cierre"))
+    cursor = open_dt
+    min_start = now + timedelta(minutes=5)
+    slots = []
+    while cursor + timedelta(minutes=duration_min) <= close_dt:
+        available = cursor >= min_start and not any(_overlaps(cursor, duration_min, appt) for appt in existing)
+        slots.append({"time": _slot_label(cursor), "iso": cursor.strftime("%Y-%m-%dT%H:%M"), "available": available})
+        cursor += timedelta(minutes=BOOKING_SLOT_MIN)
+    return slots
+
+
+def _availability_payload(db, day: date, service_id: int, barber_id: int | None, requested_time: str | None):
+    service = db.get(Service, service_id)
+    if not service or not service.active:
+        raise ValueError("Selecciona un servicio activo.")
+    barbers = db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name)).all()
+    if barber_id:
+        barbers = [b for b in barbers if b.id == barber_id]
+        if not barbers:
+            raise ValueError("Selecciona un barbero activo.")
+    grouped = _collect_day_appointments(db, day, [b.id for b in barbers])
+    now = business_now()
+    barber_payload = []
+    for barber in barbers:
+        slots = _barber_slots_for_day(barber, day, service.duration_min, grouped.get(barber.id, []), now)
+        available_slots = [s for s in slots if s["available"]]
+        requested = None
+        if requested_time:
+            requested = next((s for s in slots if s["time"] == requested_time), None)
+        next_after_requested = None
+        if requested and not requested["available"]:
+            next_after_requested = next((s["time"] for s in available_slots if s["time"] > requested_time), None)
+        barber_payload.append({
+            "id": barber.id,
+            "name": barber.name,
+            "specialty": barber.specialty,
+            "slots": slots,
+            "available_slots": [s["time"] for s in available_slots],
+            "requested_available": bool(requested and requested["available"]),
+            "next_available_after_requested": next_after_requested,
+            "next_available": available_slots[0]["time"] if available_slots else None,
+        })
+    hours = _business_hours_for(day)
+    return {
+        "date": day.isoformat(),
+        "service": {"id": service.id, "name": service.name, "duration_min": service.duration_min, "price": str(service.price)},
+        "business_hours": {"open": hours[0], "close": hours[1]} if hours else None,
+        "closed": hours is None,
+        "slot_minutes": BOOKING_SLOT_MIN,
+        "barbers": barber_payload,
+    }
+
+
+def _public_booking_url() -> str:
+    base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if base:
+        return f"{base}{url_for('reservar')}"
+    return url_for("reservar", _external=True)
 
 
 def _appointment_form(appointment: Appointment | None = None, error: str | None = None, form_values=None):
@@ -298,6 +430,8 @@ def _save_appointment(appointment_id: int | None = None):
                 raise ValueError("Selecciona un servicio activo.")
             if starts_at.date() != (starts_at + timedelta(minutes=duration_min - 1)).date():
                 raise ValueError("La cita debe terminar el mismo día en que comienza.")
+            if not _within_business_hours(starts_at, duration_min):
+                raise ValueError("La cita debe estar dentro del horario de atención.")
             if _has_overlap(db, barber_id, starts_at, duration_min, appointment_id):
                 raise ValueError("Ese barbero ya tiene una cita en ese horario. Prueba con otra hora o persona.")
             if appointment is None:
@@ -628,6 +762,159 @@ def reportes():
     max_barber_count = max((item[1]["count"] for item in barber_activity), default=1)
     status_counts = {key: sum(1 for row in rows if row.status == key) for key in STATUSES}
     return render_template("reportes.html", start_date=start_date, end_date=end_date, total_appointments=len(rows), completed_count=len(completed), revenue=revenue, popular_services=popular_services, barber_activity=barber_activity, max_service_count=max_service_count, max_barber_count=max_barber_count, status_counts=status_counts, cancelled_count=status_counts["cancelada"])
+
+
+@app.get("/reservar")
+def reservar():
+    with SessionLocal() as db:
+        services = db.scalars(select(Service).where(Service.active.is_(True)).order_by(Service.name)).all()
+        barbers = db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name)).all()
+    return render_template(
+        "reservar.html",
+        services=services,
+        barbers=barbers,
+        min_date=business_now().date().isoformat(),
+        booking_url=_public_booking_url(),
+    )
+
+
+@app.get("/api/disponibilidad")
+def disponibilidad_api():
+    try:
+        day = _parse_date(request.args.get("fecha"), business_now().date())
+        if day < business_now().date():
+            raise ValueError("La fecha no puede estar en el pasado.")
+        service_id = _parse_int(request.args.get("servicio_id"), "Servicio", 1, 2_147_483_647)
+        barber_raw = (request.args.get("barbero_id") or "").strip()
+        barber_id = _parse_int(barber_raw, "Barbero", 1, 2_147_483_647) if barber_raw else None
+        requested_time = (request.args.get("hora") or "").strip() or None
+        if requested_time:
+            _parse_time_hhmm(requested_time, "Hora")
+        with SessionLocal() as db:
+            payload = _availability_payload(db, day, service_id, barber_id, requested_time)
+        return jsonify(payload)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+def _get_or_create_public_client(db, name: str, phone: str, email: str):
+    normalized_phone = re.sub(r"\s+", " ", phone).strip()
+    normalized_email = email.strip().lower()
+    client = None
+    if normalized_email:
+        client = db.scalar(select(Client).where(func.lower(Client.email) == normalized_email).order_by(Client.id))
+    if not client:
+        client = db.scalar(select(Client).where(Client.phone == normalized_phone).order_by(Client.id))
+    if client:
+        client.name = name
+        client.phone = normalized_phone
+        if normalized_email:
+            client.email = normalized_email
+        if not client.active:
+            client.active = True
+        return client
+    client = Client(name=name, phone=normalized_phone, email=normalized_email, notes="Registrado desde reserva pública")
+    db.add(client)
+    db.flush()
+    return client
+
+
+@app.post("/reservar")
+def crear_reserva_publica():
+    try:
+        name = _valid_name(request.form.get("name"), "Nombre")
+        phone = " ".join((request.form.get("phone") or "").split())
+        if not phone or len(phone) > 40:
+            raise ValueError("Escribe un teléfono de hasta 40 caracteres.")
+        email = (request.form.get("email") or "").strip()[:160]
+        if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            raise ValueError("Escribe un correo electrónico válido.")
+        service_id = _parse_int(request.form.get("service_id"), "Servicio", 1, 2_147_483_647)
+        barber_raw = (request.form.get("barber_id") or "").strip()
+        barber_id = _parse_int(barber_raw, "Barbero", 1, 2_147_483_647) if barber_raw else None
+        starts_at = _parse_starts_at(request.form.get("starts_at"))
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("reservar"))
+
+    try:
+        with SessionLocal.begin() as db:
+            service = db.get(Service, service_id)
+            if not service or not service.active:
+                raise ValueError("Selecciona un servicio activo.")
+            if not _within_business_hours(starts_at, service.duration_min):
+                raise ValueError("La cita debe estar dentro del horario de atención.")
+
+            candidate_barbers = []
+            if barber_id:
+                barber = db.scalar(select(Barber).where(Barber.id == barber_id).with_for_update())
+                if not barber or not barber.active:
+                    raise ValueError("Selecciona un barbero activo.")
+                candidate_barbers = [barber]
+            else:
+                candidate_barbers = db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name).with_for_update()).all()
+                if not candidate_barbers:
+                    raise ValueError("No hay barberos disponibles.")
+
+            chosen = None
+            for barber in candidate_barbers:
+                if not _has_overlap(db, barber.id, starts_at, service.duration_min):
+                    chosen = barber
+                    break
+            if not chosen:
+                # devolver info útil
+                raise ValueError("Ese horario ya no está disponible. Selecciona otra hora o barbero.")
+
+            client = _get_or_create_public_client(db, name, phone, email)
+            appointment = Appointment(
+                client_id=client.id,
+                barber_id=chosen.id,
+                service_id=service.id,
+                starts_at=starts_at,
+                duration_min=service.duration_min,
+                price=service.price,
+                status="confirmada",
+                notes="Reserva creada por el cliente",
+            )
+            db.add(appointment)
+            db.flush()
+            appt_id = appointment.id
+            chosen_name = chosen.name
+            service_name = service.name
+            duration = service.duration_min
+            price = service.price
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("reservar"))
+
+    return render_template(
+        "reserva_confirmada.html",
+        appointment_id=appt_id,
+        starts_at=starts_at,
+        barber_name=chosen_name,
+        service_name=service_name,
+        duration=duration,
+        price=price,
+        booking_url=_public_booking_url(),
+    )
+
+
+@app.get("/admin/reservas/qr")
+def reserva_qr():
+    target = _public_booking_url()
+    return render_template("reserva_qr.html", booking_url=target)
+
+
+@app.get("/admin/reservas/qr.png")
+def reserva_qr_png():
+    import qrcode
+
+    target = _public_booking_url()
+    img = qrcode.make(target)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.errorhandler(404)

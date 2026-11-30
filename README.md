@@ -47,6 +47,10 @@ Las cookies de sesión usan `SameSite=Lax` y no son `Secure` por defecto, para q
 
 La prevención de solapamientos se valida al guardar y al reactivar citas, y bloquea la fila del barbero durante la operación en MySQL. Cancelar conserva la cita en el historial. El catálogo usa estados activo/inactivo en vez de borrar elementos referenciados. Los ingresos de los reportes cuentan únicamente citas completadas. Las respuestas incluyen cabeceras de seguridad (CSP sin scripts en línea, `X-Frame-Options`, `Referrer-Policy` y HSTS en HTTPS) y todos los formularios de cambio exigen token CSRF.
 
+## Reserva pública y QR
+
+Los clientes pueden registrarse y agendarse desde `/reservar`, eligiendo servicio, barbero (o cualquiera disponible), fecha y hora. La API `/api/disponibilidad` calcula horarios libres según horario de atención (lun-vie 09:00-18:00, sáb 09:00-16:00, dom cerrado), duración del servicio y citas activas; si un horario está ocupado muestra alternativas disponibles. El panel admin incluye `/admin/reservas/qr` con QR descargable/imprimible. Para hosting público configura `PUBLIC_BASE_URL=https://tu-dominio.com` para que el QR apunte al dominio correcto.
+
 ## Publicación
 
 El contenedor está declarado para una posible publicación futura y responde en `/_app/health`. La publicación no se ejecuta automáticamente; la aplicación no incluye cuentas ni control de acceso, por lo que no debe exponerse públicamente sin añadir una política de autenticación adecuada.

@@ -18,6 +18,8 @@
       bar.style.width = `${value}%`;
     });
 
+    document.querySelectorAll('[data-print]').forEach((btn) => btn.addEventListener('click', () => window.print()));
+
     const form = document.querySelector('[data-appointment-form]');
     if (!form) return;
     const service = form.querySelector('[data-service-select]');

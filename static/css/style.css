@@ -2218,3 +2218,44 @@ textarea {
         transition: none !important
     }
 }
+
+/* Public booking */
+.public-booking-body { background: linear-gradient(180deg, #f5f3ed 0%, #efe9df 100%); min-height: 100vh; }
+.public-booking { max-width: 980px; margin: 0 auto; padding: 28px 18px 48px; }
+.public-booking-header { margin-bottom: 22px; }
+.public-brand { margin-bottom: 18px; display: inline-flex; color: var(--ink); }
+.public-brand .brand-copy strong, .public-brand .brand-copy em { color: var(--ink-soft); }
+.public-booking-form { display: grid; gap: 0; }
+.availability-status { padding: 12px 14px; background: #f8f5ef; border: 1px solid var(--line); border-radius: 6px; color: var(--muted-dark); font-size: 13px; margin-bottom: 12px; }
+.slots-container { display: grid; gap: 14px; }
+.barber-slots { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: #fffdfa; }
+.barber-slots-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 12px; }
+.barber-slots-head strong, .barber-slots-head small { display: block; }
+.barber-slots-head small { color: var(--muted-dark); font-size: 12px; margin-top: 2px; }
+.slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.slot-btn { min-height: 40px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 600; cursor: pointer; }
+.slot-btn.is-available:hover { border-color: var(--copper); color: var(--copper); }
+.slot-btn.is-selected { background: var(--copper); border-color: var(--copper); color: #fff; }
+.slot-btn.is-busy { background: #f3f1ea; color: #9aa097; cursor: not-allowed; text-decoration: line-through; }
+.slot-help { margin: 10px 0 0; font-size: 12px; color: var(--muted-dark); }
+.public-form-actions { align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.booking-summary { font-size: 13px; color: var(--muted-dark); }
+.public-booking-footer { margin-top: 14px; color: var(--muted-dark); font-size: 12px; text-align: center; }
+.confirmation-card { max-width: 720px; }
+.confirmation-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.confirmation-label { display: block; font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+.confirmation-note { margin: 18px 0 0; color: var(--muted-dark); }
+.qr-layout { display: grid; grid-template-columns: minmax(0,420px) minmax(0,1fr); gap: 20px; align-items: start; }
+.qr-card { text-align: center; }
+.qr-image { width: min(100%, 320px); height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.qr-url { word-break: break-all; font-size: 12px; color: var(--muted-dark); margin: 14px 0 0; }
+.qr-help code { font-size: 12px; background: #f3efe6; padding: 1px 4px; border-radius: 4px; }
+@media (max-width: 760px) {
+  .confirmation-grid, .qr-layout { grid-template-columns: 1fr; }
+  .public-form-actions { flex-direction: column; align-items: stretch; }
+}
+@media print {
+  .sidebar, .topbar, .mobile-nav, .page-footer, .qr-help .form-actions, .qr-help { display: none !important; }
+  .main-area { margin: 0; }
+  .qr-card { box-shadow: none; border: 1px solid #ccc; }
+}

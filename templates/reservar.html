@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18201c">
+  <title>Reservar cita · Barbería Norte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/reservar.js') }}"></script>
+</head>
+<body class="public-booking-body">
+  <main class="public-booking">
+    <header class="public-booking-header">
+      <div class="brand public-brand"><span class="brand-mark" aria-hidden="true"><span>B</span><span>N</span></span><span class="brand-copy"><strong>BARBERÍA</strong><em>NORTE · EST. 2018</em></span></div>
+      <div class="eyebrow"><span class="eyebrow-line"></span> RESERVA EN LÍNEA</div>
+      <h1>Agenda tu <span>cita</span></h1>
+      <p class="lead">Elige servicio, barbero y horario disponible. Te confirmamos al instante.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-stack" aria-live="polite">{% for category, message in messages %}<div class="flash flash-{{ category }}"><span>{{ '✓' if category == 'success' else '!' }}</span>{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    <form class="form-card public-booking-form" method="post" action="{{ url_for('crear_reserva_publica') }}" id="booking-form" data-availability-url="{{ url_for('disponibilidad_api') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="starts_at" id="starts_at">
+
+      <div class="form-section-title"><span>01</span><div><strong>Tus datos</strong><small>Para identificar tu reserva.</small></div></div>
+      <div class="form-grid">
+        <label class="field"><span>Nombre completo <b>*</b></span><input required name="name" maxlength="120" autocomplete="name" placeholder="Ej. Santiago Torres"></label>
+        <label class="field"><span>Teléfono <b>*</b></span><input required name="phone" maxlength="40" autocomplete="tel" placeholder="+52 55 0000 0000"></label>
+        <label class="field field-full"><span>Correo electrónico</span><input type="email" name="email" maxlength="160" autocomplete="email" placeholder="nombre@correo.com"></label>
+      </div>
+
+      <div class="form-section-title form-section-spaced"><span>02</span><div><strong>Servicio y barbero</strong><small>La duración define los horarios disponibles.</small></div></div>
+      <div class="form-grid">
+        <label class="field field-full"><span>Servicio <b>*</b></span>
+          <select required name="service_id" id="service_id">
+            <option value="">Selecciona un servicio</option>
+            {% for service in services %}<option value="{{ service.id }}" data-duration="{{ service.duration_min }}">{{ service.name }} · {{ service.duration_min }} min · {{ service.price|money }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field"><span>Fecha <b>*</b></span><input required type="date" name="fecha" id="fecha" min="{{ min_date }}" value="{{ min_date }}"></label>
+        <label class="field"><span>Barbero</span>
+          <select name="barber_id" id="barber_id">
+            <option value="">Cualquiera disponible</option>
+            {% for barber in barbers %}<option value="{{ barber.id }}">{{ barber.name }}{% if barber.specialty %} · {{ barber.specialty }}{% endif %}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div class="form-section-title form-section-spaced"><span>03</span><div><strong>Horario disponible</strong><small>Solo se muestran horarios libres según duración y agenda.</small></div></div>
+      <div id="availability-status" class="availability-status">Selecciona servicio y fecha para ver horarios.</div>
+      <div id="slots-container" class="slots-container" aria-live="polite"></div>
+      <div id="slot-feedback" class="inline-error" role="alert" hidden></div>
+
+      <div class="form-actions public-form-actions">
+        <div class="booking-summary" id="booking-summary">Aún no has seleccionado un horario.</div>
+        <button class="button button-primary" type="submit" id="submit-booking" disabled>Confirmar reserva <span>↗</span></button>
+      </div>
+    </form>
+    <p class="public-booking-footer">Horario: Lun-Vie 09:00-18:00 · Sáb 09:00-16:00 · Dom cerrado</p>
+  </main>
+</body>
+</html>

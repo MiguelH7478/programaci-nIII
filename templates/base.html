@@ -31,6 +31,7 @@
       <div class="sidebar-label sidebar-label-spaced">NEGOCIO</div>
       <nav class="primary-nav">
         <a class="nav-link {{ 'active' if request.endpoint == 'reportes' else '' }}" href="{{ url_for('reportes') }}"><span class="nav-icon">▥</span><span>Reportes</span></a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['reserva_qr', 'reserva_qr_png'] else '' }}" href="{{ url_for('reserva_qr') }}"><span class="nav-icon">▣</span><span>QR reservas</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="open-status"><span class="status-dot"></span><span><strong>Tu taller, en orden</strong><small>Agenda y equipo al día</small></span></div>
@@ -61,7 +62,7 @@
     <a class="{{ 'active' if request.endpoint in ['clientes', 'crear_cliente', 'editar_cliente'] else '' }}" href="{{ url_for('clientes') }}"><span>◉</span>Clientes</a>
     <a class="{{ 'active' if request.endpoint in ['servicios', 'crear_servicio', 'editar_servicio'] else '' }}" href="{{ url_for('servicios') }}"><span>✳</span>Servicios</a>
     <a class="{{ 'active' if request.endpoint in ['barberos', 'crear_barbero', 'editar_barbero'] else '' }}" href="{{ url_for('barberos') }}"><span>⌁</span>Equipo</a>
-    <a class="{{ 'active' if request.endpoint == 'reportes' else '' }}" href="{{ url_for('reportes') }}"><span>▥</span>Reportes</a>
+    <a class="{{ 'active' if request.endpoint == 'reserva_qr' else '' }}" href="{{ url_for('reserva_qr') }}"><span>▣</span>QR</a>
   </nav>
 </body>
 </html>

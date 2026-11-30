@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}QR de reservas{% endblock %}{% block crumb %}Reservas QR{% endblock %}
+{% block content %}
+<section class="page-heading page-heading-compact"><div><div class="eyebrow"><span class="eyebrow-line"></span> RESERVA PÚBLICA</div><h1>QR para <span>clientes</span></h1><p class="lead">Comparte este código para que los clientes se registren y agenden su cita.</p></div><a class="button button-primary" href="{{ booking_url }}" target="_blank" rel="noopener">Abrir reserva <span>↗</span></a></section>
+<section class="qr-layout">
+  <article class="form-card qr-card">
+    <img src="{{ url_for('reserva_qr_png') }}" alt="Código QR para reservar cita" class="qr-image" width="320" height="320">
+    <p class="qr-url">{{ booking_url }}</p>
+    <div class="form-actions">
+      <a class="button button-dark" href="{{ url_for('reserva_qr_png') }}" download="barberia-reservas-qr.png">Descargar QR</a>
+      <button class="button button-ghost" type="button" data-print>Imprimir</button>
+    </div>
+  </article>
+  <article class="side-form qr-help">
+    <div class="side-form-head"><div class="eyebrow"><span class="eyebrow-line"></span> CONFIGURACIÓN</div><h2>Para hosting público</h2><p>Define <code>PUBLIC_BASE_URL</code> con tu dominio HTTPS para que el QR apunte a la URL correcta.</p></div>
+    <div class="stack-form">
+      <div class="aside-note"><span>i</span><p>Ejemplo: <code>PUBLIC_BASE_URL=https://tubarberia.com</code></p></div>
+      <div class="aside-note"><span>i</span><p>Si ya estás detrás de proxy HTTPS, la app respeta <code>X-Forwarded-Proto/Host</code>.</p></div>
+    </div>
+  </article>
+</section>
+{% endblock %}

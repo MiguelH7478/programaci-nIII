@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18201c">
+  <title>Reserva confirmada · Barbería Norte</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="public-booking-body">
+  <main class="public-booking">
+    <header class="public-booking-header">
+      <div class="brand public-brand"><span class="brand-mark" aria-hidden="true"><span>B</span><span>N</span></span><span class="brand-copy"><strong>BARBERÍA</strong><em>NORTE · EST. 2018</em></span></div>
+      <div class="eyebrow"><span class="eyebrow-line"></span> RESERVA CONFIRMADA</div>
+      <h1>Tu cita está <span>agendada</span></h1>
+      <p class="lead">Te esperamos en el horario seleccionado.</p>
+    </header>
+    <section class="form-card confirmation-card">
+      <div class="confirmation-grid">
+        <div><span class="confirmation-label">Servicio</span><strong>{{ service_name }}</strong></div>
+        <div><span class="confirmation-label">Barbero</span><strong>{{ barber_name }}</strong></div>
+        <div><span class="confirmation-label">Fecha y hora</span><strong>{{ starts_at.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+        <div><span class="confirmation-label">Duración / Precio</span><strong>{{ duration }} min · {{ price|money }}</strong></div>
+      </div>
+      <p class="confirmation-note">Si necesitas cambiar tu cita, contacta a la barbería.</p>
+      <div class="form-actions public-form-actions">
+        <a class="button button-primary" href="{{ url_for('reservar') }}">Agendar otra cita <span>↗</span></a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

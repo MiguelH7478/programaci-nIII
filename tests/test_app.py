@@ -12,6 +12,7 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="barberia-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_TEST_HOME.name) / 'test.db'}"
 os.environ["SECRET_KEY"] = "clave-de-pruebas-no-productiva"
 os.environ["BARBERIA_TIMEZONE"] = "America/Chicago"
+os.environ["BARBERIA_ALWAYS_OPEN"] = "1"
 
 from app import app, business_now  # noqa: E402
 from db import SessionLocal, engine  # noqa: E402
@@ -51,7 +52,7 @@ class BarberiaFlowsTest(unittest.TestCase):
         })
 
     def test_pages_and_health_are_available(self):
-        for path in ["/_app/health", "/", "/citas", "/citas/nueva", "/clientes", "/servicios", "/barberos", "/reportes"]:
+        for path in ["/_app/health", "/", "/citas", "/citas/nueva", "/clientes", "/servicios", "/barberos", "/reportes", "/reservar", "/admin/reservas/qr"]:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -195,6 +196,83 @@ class BarberiaFlowsTest(unittest.TestCase):
         css_path = Path(__file__).resolve().parents[1] / "static" / "css" / "style.css"
         rules = tinycss2.parse_stylesheet(css_path.read_text(encoding="utf-8"), skip_whitespace=True, skip_comments=True)
         self.assertEqual([node for node in rules if node.type == "error"], [])
+
+    def test_public_availability_suggests_next_slot(self):
+        with SessionLocal() as db:
+            barber_id = db.scalar(select(Barber.id).order_by(Barber.id))
+            service_id = db.scalar(select(Service.id).order_by(Service.id))
+        start = (business_now() + timedelta(days=20)).replace(hour=15, minute=0, second=0, microsecond=0)
+        created = self.client.post("/citas/nueva", data=self.appointment_payload(start, barber_id), follow_redirects=False)
+        self.assertEqual(created.status_code, 302)
+        res = self.client.get(f"/api/disponibilidad?fecha={start.date().isoformat()}&servicio_id={service_id}&barbero_id={barber_id}&hora=15:00")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        barber = data["barbers"][0]
+        self.assertFalse(barber["requested_available"])
+        self.assertEqual(barber["next_available_after_requested"], "15:45")
+        self.assertNotIn("15:00", barber["available_slots"])
+        self.assertNotIn("15:30", barber["available_slots"])
+        self.assertIn("15:45", barber["available_slots"])
+
+    def test_public_booking_creates_client_and_appointment(self):
+        with SessionLocal() as db:
+            service = db.scalars(select(Service).order_by(Service.id)).first()
+            barber = db.scalars(select(Barber).order_by(Barber.id)).first()
+            assert service and barber
+        start = (business_now() + timedelta(days=21)).replace(hour=10, minute=0, second=0, microsecond=0)
+        payload = self.post_data({
+            "name": "Cliente Web",
+            "phone": "+52 55 1111 2222",
+            "email": "web@example.com",
+            "service_id": str(service.id),
+            "barber_id": str(barber.id),
+            "starts_at": start.strftime("%Y-%m-%dT%H:%M"),
+        })
+        res = self.client.post("/reservar", data=payload)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Reserva confirmada", res.get_data(as_text=True))
+        with SessionLocal() as db:
+            client = db.scalar(select(Client).where(Client.email == "web@example.com"))
+            appt = db.scalar(select(Appointment).where(Appointment.starts_at == start, Appointment.barber_id == barber.id))
+            self.assertIsNotNone(client)
+            self.assertIsNotNone(appt)
+            self.assertEqual(appt.status, "confirmada")
+
+    def test_public_booking_rejects_overlap(self):
+        with SessionLocal() as db:
+            service = db.scalars(select(Service).order_by(Service.id)).first()
+            barber = db.scalars(select(Barber).order_by(Barber.id)).first()
+            assert service and barber
+        start = (business_now() + timedelta(days=22)).replace(hour=11, minute=0, second=0, microsecond=0)
+        payload = self.post_data({
+            "name": "Cliente Uno",
+            "phone": "+52 55 3333 4444",
+            "email": "uno@example.com",
+            "service_id": str(service.id),
+            "barber_id": str(barber.id),
+            "starts_at": start.strftime("%Y-%m-%dT%H:%M"),
+        })
+        first = self.client.post("/reservar", data=payload)
+        self.assertEqual(first.status_code, 200)
+        payload2 = self.post_data({
+            "name": "Cliente Dos",
+            "phone": "+52 55 5555 6666",
+            "email": "dos@example.com",
+            "service_id": str(service.id),
+            "barber_id": str(barber.id),
+            "starts_at": start.strftime("%Y-%m-%dT%H:%M"),
+        })
+        second = self.client.post("/reservar", data=payload2, follow_redirects=True)
+        self.assertIn("ya no está disponible", second.get_data(as_text=True))
+        with SessionLocal() as db:
+            count = len(db.scalars(select(Appointment).where(Appointment.starts_at == start, Appointment.barber_id == barber.id)).all())
+            self.assertEqual(count, 1)
+
+    def test_qr_png_endpoint(self):
+        res = self.client.get("/admin/reservas/qr.png")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.mimetype, "image/png")
+        self.assertGreater(len(res.data), 100)
 
     @classmethod
     def tearDownClass(cls):
