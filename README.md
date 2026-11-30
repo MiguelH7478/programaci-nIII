@@ -1,3 +1,14 @@
+
+BARBERSHOP 
+
+MIGUEL ANGEL HERRERA HERRERA SMTR036425
+ELIAS EZEQUIEL GOMEZ MEDINA SMTR010225
+MARLON MOISES SEGOVIA HENRRIQUEZ SMTR171725
+
+NOS FALTA EL LOGO PERO YA ESTAMOS TRABAJANDO EN ELLO :)
+
+
+
 # Sistema de Barbería
 
 Aplicación de gestión construida sobre la estructura Flask/Jinja del repositorio original `MiguelH7478/programaci-nIII` («Mi humilde aportación al proyecto»). Incluye agenda, citas, clientes, servicios, barberos y reportes en español.
