@@ -17,13 +17,38 @@ from db import Base, SessionLocal, engine
 from models import AppMeta, Appointment, Barber, Client, Service
 
 app = Flask(__name__)
+COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax").strip()
+if COOKIE_SAMESITE not in {"Lax", "Strict", "None"}:
+    COOKIE_SAMESITE = "Lax"
+COOKIE_SECURE = os.getenv(
+    "SESSION_COOKIE_SECURE",
+    "true" if COOKIE_SAMESITE == "None" else "false",
+).strip().lower() in {"1", "true", "yes", "on"}
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="None",
-    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE=COOKIE_SAMESITE,
+    SESSION_COOKIE_SECURE=COOKIE_SECURE,
     MAX_CONTENT_LENGTH=1 * 1024 * 1024,
 )
+
+
+@app.after_request
+def apply_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+        "script-src 'self'; connect-src 'self' https://fonts.gstatic.com; "
+        "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; form-action 'self'",
+    )
+    if request.is_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
 
 try:
     BUSINESS_TZ = ZoneInfo(os.getenv("BARBERIA_TIMEZONE", "America/Chicago"))
@@ -173,26 +198,35 @@ def _parse_starts_at(raw: str | None, allow_past: bool = False) -> datetime:
     return value.replace(second=0, microsecond=0)
 
 
-def _valid_name(raw: str | None, label: str) -> str:
+def _valid_name(raw: str | None, label: str, maximum: int = 120) -> str:
     value = " ".join((raw or "").split())
     if not value:
         raise ValueError(f"Escribe {label.lower()}.")
-    if len(value) > 120:
-        raise ValueError(f"{label} no puede superar 120 caracteres.")
+    if len(value) > maximum:
+        raise ValueError(f"{label} no puede superar {maximum} caracteres.")
     return value
 
 
 def _get_reference_data(db, appointment: Appointment | None = None):
-    clients = db.scalars(select(Client).where(Client.active.is_(True)).order_by(Client.name)).all()
-    barbers = db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name)).all()
-    services = db.scalars(select(Service).where(Service.active.is_(True)).order_by(Service.name)).all()
+    clients = list(db.scalars(select(Client).where(Client.active.is_(True)).order_by(Client.name)).all())
+    barbers = list(db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name)).all())
+    services = list(db.scalars(select(Service).where(Service.active.is_(True)).order_by(Service.name)).all())
     if appointment:
-        if appointment.client not in clients:
-            clients = sorted([*clients, appointment.client], key=lambda item: item.name.casefold())
-        if appointment.barber not in barbers:
-            barbers = sorted([*barbers, appointment.barber], key=lambda item: item.name.casefold())
-        if appointment.service not in services:
-            services = sorted([*services, appointment.service], key=lambda item: item.name.casefold())
+        if appointment.client_id not in {item.id for item in clients}:
+            current = db.get(Client, appointment.client_id)
+            if current is not None:
+                clients.append(current)
+                clients.sort(key=lambda item: item.name.casefold())
+        if appointment.barber_id not in {item.id for item in barbers}:
+            current = db.get(Barber, appointment.barber_id)
+            if current is not None:
+                barbers.append(current)
+                barbers.sort(key=lambda item: item.name.casefold())
+        if appointment.service_id not in {item.id for item in services}:
+            current = db.get(Service, appointment.service_id)
+            if current is not None:
+                services.append(current)
+                services.sort(key=lambda item: item.name.casefold())
     return clients, barbers, services
 
 
@@ -247,17 +281,20 @@ def _save_appointment(appointment_id: int | None = None):
 
     try:
         with SessionLocal.begin() as db:
-            barber = db.scalar(select(Barber).where(Barber.id == barber_id).with_for_update())
-            client = db.get(Client, client_id)
-            service = db.get(Service, service_id)
             appointment = db.get(Appointment, appointment_id) if appointment_id else None
             if appointment_id and not appointment:
                 abort(404)
-            if not barber or not barber.active:
+            barber = db.scalar(select(Barber).where(Barber.id == barber_id).with_for_update())
+            client = db.get(Client, client_id)
+            service = db.get(Service, service_id)
+            keeps_barber = appointment is not None and appointment.barber_id == barber_id
+            keeps_client = appointment is not None and appointment.client_id == client_id
+            keeps_service = appointment is not None and appointment.service_id == service_id
+            if not barber or (not barber.active and not keeps_barber):
                 raise ValueError("Selecciona un barbero activo.")
-            if not client or not client.active:
+            if not client or (not client.active and not keeps_client):
                 raise ValueError("Selecciona un cliente activo.")
-            if not service or not service.active:
+            if not service or (not service.active and not keeps_service):
                 raise ValueError("Selecciona un servicio activo.")
             if starts_at.date() != (starts_at + timedelta(minutes=duration_min - 1)).date():
                 raise ValueError("La cita debe terminar el mismo día en que comienza.")
@@ -275,7 +312,6 @@ def _save_appointment(appointment_id: int | None = None):
                 appointment.price = price
                 appointment.notes = notes
             db.flush()
-            saved_id = appointment.id
         flash("Cita guardada. La agenda está al día.", "success")
         return redirect(url_for("citas", fecha=starts_at.date().isoformat()))
     except ValueError as error:
@@ -357,13 +393,30 @@ def cambiar_estado_cita(appointment_id: int):
     if status not in STATUSES:
         flash("El estado seleccionado no es válido.", "error")
         return redirect(url_for("citas"))
-    with SessionLocal.begin() as db:
-        appointment = db.get(Appointment, appointment_id)
-        if not appointment:
-            abort(404)
-        appointment.status = status
+    try:
+        with SessionLocal.begin() as db:
+            appointment = db.get(Appointment, appointment_id)
+            if not appointment:
+                abort(404)
+            fecha = appointment.starts_at.date().isoformat()
+            if status in ACTIVE_APPOINTMENT_STATUSES:
+                barber = db.scalar(select(Barber).where(Barber.id == appointment.barber_id).with_for_update())
+                client = db.get(Client, appointment.client_id)
+                service = db.get(Service, appointment.service_id)
+                if not barber or not barber.active:
+                    raise ValueError("El barbero de esta cita no está activo.")
+                if not client or not client.active:
+                    raise ValueError("El cliente de esta cita no está activo.")
+                if not service or not service.active:
+                    raise ValueError("El servicio de esta cita no está activo.")
+                if _has_overlap(db, appointment.barber_id, appointment.starts_at, appointment.duration_min, appointment_id):
+                    raise ValueError("Ese barbero ya tiene otra cita en ese horario. Prueba con otra hora o persona.")
+            appointment.status = status
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("citas"))
     flash(f"Cita actualizada: {STATUSES[status].lower()}.", "success")
-    return redirect(request.referrer or url_for("citas"))
+    return redirect(url_for("citas", fecha=fecha))
 
 
 @app.get("/clientes")
@@ -498,7 +551,7 @@ def barberos():
 
 def _save_barber(barber_id: int | None = None):
     try:
-        name = _valid_name(request.form.get("name"), "Nombre del barbero")
+        name = _valid_name(request.form.get("name"), "Nombre del barbero", 100)
         phone = " ".join((request.form.get("phone") or "").split())[:40]
         specialty = (request.form.get("specialty") or "").strip()[:100]
     except ValueError as error:
@@ -588,4 +641,6 @@ def bad_request(error):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "3000")), debug=False)
+    port = int(os.getenv("PORT", "3000"))
+    print(f"Servidor listo en http://127.0.0.1:{port}", flush=True)
+    app.run(host="0.0.0.0", port=port, debug=False)

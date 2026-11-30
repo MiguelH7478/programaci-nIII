@@ -2,6 +2,11 @@
   'use strict';
 
   document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.flash-close');
+      if (button) button.closest('.flash')?.remove();
+    });
+
     document.querySelectorAll('form[data-confirm]').forEach((form) => {
       form.addEventListener('submit', (event) => {
         if (!window.confirm(form.dataset.confirm || '¿Confirmas esta acción?')) event.preventDefault();
