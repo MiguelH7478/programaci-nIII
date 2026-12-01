@@ -101,10 +101,10 @@ def _seed_demo_data(db) -> None:
         Barber(name="Iván Cruz", phone="+52 55 0101 3040", specialty="Barba y afeitado"),
     ]
     services = [
-        Service(name="Corte clásico", description="Corte a tijera o máquina", duration_min=45, price=Decimal("280.00")),
-        Service(name="Corte + barba", description="Corte completo y perfilado de barba", duration_min=70, price=Decimal("420.00")),
-        Service(name="Afeitado tradicional", description="Toalla caliente y navaja", duration_min=35, price=Decimal("240.00")),
-        Service(name="Degradado", description="Fade y acabado a detalle", duration_min=50, price=Decimal("320.00")),
+        Service(name="Corte clásico", description="Corte a tijera o máquina", duration_min=45, price=Decimal("5.50")),
+        Service(name="Corte + barba", description="Corte completo y perfilado de barba", duration_min=70, price=Decimal("7.00")),
+        Service(name="Afeitado tradicional", description="Toalla caliente y navaja", duration_min=35, price=Decimal("5.00")),
+        Service(name="Degradado", description="Fade y acabado a detalle", duration_min=50, price=Decimal("6.50")),
     ]
     clients = [
         Client(name="Santiago Torres", phone="+52 55 1234 5678", email="santiago@example.com", notes="Prefiere tijera en la parte superior"),
@@ -126,11 +126,24 @@ def _seed_demo_data(db) -> None:
     db.add_all(demo_appointments)
 
 
+def _sync_service_prices(db) -> None:
+    price_by_name = {
+        "Corte clásico": Decimal("5.50"),
+        "Corte + barba": Decimal("7.00"),
+        "Afeitado tradicional": Decimal("5.00"),
+        "Degradado": Decimal("6.50"),
+    }
+    for service in db.scalars(select(Service)).all():
+        if service.name in price_by_name:
+            service.price = price_by_name[service.name]
+
+
 def initialize_database() -> None:
     Base.metadata.create_all(bind=engine)
     try:
         with SessionLocal.begin() as db:
             _seed_demo_data(db)
+            _sync_service_prices(db)
     except IntegrityError:
         # Otro worker insertó la clave de siembra única primero.
         app.logger.info("La siembra inicial fue completada por otro proceso")
@@ -401,7 +414,6 @@ def _save_appointment(appointment_id: int | None = None):
         starts_at = _parse_starts_at(request.form.get("starts_at"), allow_past=appointment_id is not None)
         duration_min = _parse_int(request.form.get("duration_min"), "La duración", 10, 480)
         price = _parse_price(request.form.get("price"))
-        notes = (request.form.get("notes") or "").strip()[:1000]
     except ValueError as error:
         with SessionLocal() as db:
             appointment = db.get(Appointment, appointment_id) if appointment_id else None
@@ -432,7 +444,7 @@ def _save_appointment(appointment_id: int | None = None):
             if _has_overlap(db, barber_id, starts_at, duration_min, appointment_id):
                 raise ValueError("Ese barbero ya tiene una cita en ese horario. Prueba con otra hora o persona.")
             if appointment is None:
-                appointment = Appointment(client_id=client_id, barber_id=barber_id, service_id=service_id, starts_at=starts_at, duration_min=duration_min, price=price, status="confirmada", notes=notes)
+                appointment = Appointment(client_id=client_id, barber_id=barber_id, service_id=service_id, starts_at=starts_at, duration_min=duration_min, price=price, status="confirmada", notes="")
                 db.add(appointment)
             else:
                 appointment.client_id = client_id
@@ -441,7 +453,7 @@ def _save_appointment(appointment_id: int | None = None):
                 appointment.starts_at = starts_at
                 appointment.duration_min = duration_min
                 appointment.price = price
-                appointment.notes = notes
+                appointment.notes = ""
             db.flush()
         flash("Cita guardada. La agenda está al día.", "success")
         return redirect(url_for("citas", fecha=starts_at.date().isoformat()))
@@ -496,7 +508,7 @@ def citas():
         query = query.where(or_(Client.name.ilike(term), Client.phone.ilike(term), Barber.name.ilike(term), Service.name.ilike(term)))
     with SessionLocal() as db:
         appointments = db.scalars(query.order_by(Appointment.starts_at, Appointment.id)).all()
-        barbers = db.scalars(select(Barber).order_by(Barber.name)).all()
+        barbers = db.scalars(select(Barber).where(Barber.active.is_(True)).order_by(Barber.name)).all()
     return render_template("citas.html", appointments=appointments, selected_date=selected_date, status_filter=status_filter, barber_filter=barber_filter, search=search, barbers=barbers)
 
 
@@ -630,6 +642,8 @@ def _save_service(service_id: int | None = None):
         description = (request.form.get("description") or "").strip()[:300]
         duration = _parse_int(request.form.get("duration_min"), "La duración", 10, 480)
         price = _parse_price(request.form.get("price"))
+        if price < Decimal("5.00") or price > Decimal("7.00"):
+            raise ValueError("El precio debe estar entre $5.00 y $7.00")
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("servicios"))
