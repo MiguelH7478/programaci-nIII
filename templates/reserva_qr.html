@@ -10,6 +10,9 @@
 
 <section class="qr-layout qr-layout-simple">
   <article class="form-card qr-card">
+    <div class="qr-card-head">
+      <a class="button button-secondary" href="{{ url_for('reservar') }}" target="_blank" rel="noopener">Abrir reservas <span>↗</span></a>
+    </div>
     <div class="qr-image-wrap">
       <img src="{{ url_for('reserva_qr_png') }}" alt="Código QR para reservar cita" class="qr-image" width="360" height="360">
     </div>
