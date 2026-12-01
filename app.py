@@ -375,10 +375,7 @@ def _availability_payload(db, day: date, service_id: int, barber_id: int | None,
 
 
 def _public_booking_url() -> str:
-    base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    if base:
-        return f"{base}{url_for('reservar')}"
-    return url_for("reservar", _external=True)
+    return "https://programaci-niii.onrender.com/reservar"
 
 
 def _appointment_form(appointment: Appointment | None = None, error: str | None = None, form_values=None):
@@ -901,17 +898,9 @@ def crear_reserva_publica():
 
 @app.get("/admin/reservas/qr")
 def reserva_qr():
-    target = _public_booking_url()
-    public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    is_local = "127.0.0.1" in target or "localhost" in target
-    is_insecure_public = target.startswith("http://") and not is_local
     return render_template(
         "reserva_qr.html",
-        booking_url=target,
-        public_base_url=public_base,
-        public_base_set=bool(public_base),
-        is_local_url=is_local,
-        is_insecure_public=is_insecure_public,
+        booking_url=_public_booking_url(),
     )
 
 

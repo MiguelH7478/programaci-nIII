@@ -2246,6 +2246,7 @@ textarea {
 .confirmation-label { display: block; font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
 .confirmation-note { margin: 18px 0 0; color: var(--muted-dark); }
 .qr-layout { display: grid; grid-template-columns: minmax(0,460px) minmax(0,1fr); gap: 20px; align-items: start; }
+.qr-layout-simple { grid-template-columns: minmax(0,460px); justify-content: center; }
 .qr-card { text-align: center; padding: 24px; }
 .qr-card-head { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .qr-image-wrap { background: linear-gradient(180deg,#fff,#f7f4ec); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: inline-block; }

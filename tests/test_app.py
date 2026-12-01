@@ -235,7 +235,7 @@ class BarberiaFlowsTest(unittest.TestCase):
             client = db.scalar(select(Client).where(Client.email == "web@example.com"))
             appt = db.scalar(select(Appointment).where(Appointment.starts_at == start, Appointment.barber_id == barber.id))
             self.assertIsNotNone(client)
-            self.assertIsNotNone(appt)
+            assert appt is not None
             self.assertEqual(appt.status, "confirmada")
 
     def test_public_booking_rejects_overlap(self):
@@ -274,15 +274,14 @@ class BarberiaFlowsTest(unittest.TestCase):
         self.assertEqual(res.mimetype, "image/png")
         self.assertGreater(len(res.data), 100)
 
-    def test_qr_page_has_share_actions(self):
+    def test_qr_page_has_download_action(self):
         res = self.client.get("/admin/reservas/qr")
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
-        self.assertIn("/reservar", html)
-        self.assertIn("Copiar enlace", html)
         self.assertIn("Descargar QR", html)
-        self.assertIn("Imprimir", html)
-        self.assertIn("Abrir reserva", html)
+        self.assertIn('/admin/reservas/qr.png', html)
+        self.assertNotIn("PUBLIC_BASE_URL", html)
+        self.assertNotIn("Revisar configuración", html)
 
     @classmethod
     def tearDownClass(cls):
