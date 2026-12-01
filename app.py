@@ -902,17 +902,31 @@ def crear_reserva_publica():
 @app.get("/admin/reservas/qr")
 def reserva_qr():
     target = _public_booking_url()
-    return render_template("reserva_qr.html", booking_url=target)
+    public_base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    is_local = "127.0.0.1" in target or "localhost" in target
+    is_insecure_public = target.startswith("http://") and not is_local
+    return render_template(
+        "reserva_qr.html",
+        booking_url=target,
+        public_base_url=public_base,
+        public_base_set=bool(public_base),
+        is_local_url=is_local,
+        is_insecure_public=is_insecure_public,
+    )
 
 
 @app.get("/admin/reservas/qr.png")
 def reserva_qr_png():
     import qrcode
+    from qrcode.constants import ERROR_CORRECT_M
 
     target = _public_booking_url()
-    img = qrcode.make(target)
+    qr = qrcode.QRCode(error_correction=ERROR_CORRECT_M, box_size=12, border=2)
+    qr.add_data(target)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#1c2520", back_color="#ffffff")
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="PNG")  # pyright: ignore[reportCallIssue]
     buf.seek(0)
     return Response(buf.getvalue(), mimetype="image/png", headers={"Cache-Control": "no-store"})
 

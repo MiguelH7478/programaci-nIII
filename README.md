@@ -49,7 +49,7 @@ La prevención de solapamientos se valida al guardar y al reactivar citas, y blo
 
 ## Reserva pública y QR
 
-Los clientes pueden registrarse y agendarse desde `/reservar`, eligiendo servicio, barbero (o cualquiera disponible), fecha y hora. La API `/api/disponibilidad` calcula horarios libres según horario de atención (lun-vie 09:00-18:00, sáb 09:00-16:00, dom cerrado), duración del servicio y citas activas; si un horario está ocupado muestra alternativas disponibles. El panel admin incluye `/admin/reservas/qr` con QR descargable/imprimible. Para hosting público configura `PUBLIC_BASE_URL=https://tu-dominio.com` para que el QR apunte al dominio correcto.
+Los clientes pueden registrarse y agendarse desde `/reservar`, eligiendo servicio, barbero (o cualquiera disponible), fecha y hora. La API `/api/disponibilidad` calcula horarios libres según horario de atención (lun-vie 09:00-18:00, sáb 09:00-16:00, dom cerrado), duración del servicio y citas activas; si un horario está ocupado muestra alternativas disponibles. El panel admin incluye `/admin/reservas/qr` con QR descargable/imprimible, URL copiable y acceso directo a la reserva. Para hosting público configura `PUBLIC_BASE_URL=https://programaci-niii.onrender.com` (o tu dominio) para que el QR apunte al dominio correcto.
 
 ## Publicación
 

@@ -274,6 +274,16 @@ class BarberiaFlowsTest(unittest.TestCase):
         self.assertEqual(res.mimetype, "image/png")
         self.assertGreater(len(res.data), 100)
 
+    def test_qr_page_has_share_actions(self):
+        res = self.client.get("/admin/reservas/qr")
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn("/reservar", html)
+        self.assertIn("Copiar enlace", html)
+        self.assertIn("Descargar QR", html)
+        self.assertIn("Imprimir", html)
+        self.assertIn("Abrir reserva", html)
+
     @classmethod
     def tearDownClass(cls):
         engine.dispose()

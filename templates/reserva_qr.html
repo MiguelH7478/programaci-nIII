@@ -1,21 +1,64 @@
 {% extends 'base.html' %}
 {% block title %}QR de reservas{% endblock %}{% block crumb %}Reservas QR{% endblock %}
 {% block content %}
-<section class="page-heading page-heading-compact"><div><div class="eyebrow"><span class="eyebrow-line"></span> RESERVA PÚBLICA</div><h1>QR para <span>clientes</span></h1><p class="lead">Comparte este código para que los clientes se registren y agenden su cita.</p></div><a class="button button-primary" href="{{ booking_url }}" target="_blank" rel="noopener">Abrir reserva <span>↗</span></a></section>
+<section class="page-heading page-heading-compact">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span> RESERVA PÚBLICA</div>
+    <h1>QR para <span>clientes</span></h1>
+    <p class="lead">Comparte este código para que los clientes se registren y agenden su cita desde su celular.</p>
+  </div>
+  <a class="button button-primary" href="{{ booking_url }}" target="_blank" rel="noopener">Abrir reserva <span>↗</span></a>
+</section>
+
 <section class="qr-layout">
   <article class="form-card qr-card">
-    <img src="{{ url_for('reserva_qr_png') }}" alt="Código QR para reservar cita" class="qr-image" width="320" height="320">
-    <p class="qr-url">{{ booking_url }}</p>
-    <div class="form-actions">
+    <div class="qr-card-head">
+      <span class="status-pill {{ 'status-confirmada' if public_base_set and not is_local_url else 'status-en_curso' }}">{{ 'Listo para compartir' if public_base_set and not is_local_url else 'Revisar configuración' }}</span>
+    </div>
+    <div class="qr-image-wrap">
+      <img src="{{ url_for('reserva_qr_png') }}" alt="Código QR para reservar cita" class="qr-image" width="360" height="360">
+    </div>
+    <div class="qr-url-block">
+      <span class="confirmation-label">URL codificada en el QR</span>
+      <div class="qr-url-row">
+        <input type="text" readonly class="qr-url-input" value="{{ booking_url }}" id="booking-url-input" aria-label="URL de reserva">
+        <button class="button button-dark qr-copy-btn" type="button" data-copy-target="booking-url-input">Copiar enlace</button>
+      </div>
+      <p class="qr-copy-feedback" id="qr-copy-feedback" aria-live="polite"></p>
+    </div>
+    <div class="form-actions qr-actions">
       <a class="button button-dark" href="{{ url_for('reserva_qr_png') }}" download="barberia-reservas-qr.png">Descargar QR</a>
       <button class="button button-ghost" type="button" data-print>Imprimir</button>
+      <a class="button button-ghost" href="{{ booking_url }}" target="_blank" rel="noopener">Abrir reserva</a>
     </div>
   </article>
+
   <article class="side-form qr-help">
-    <div class="side-form-head"><div class="eyebrow"><span class="eyebrow-line"></span> CONFIGURACIÓN</div><h2>Para hosting público</h2><p>Define <code>PUBLIC_BASE_URL</code> con tu dominio HTTPS para que el QR apunte a la URL correcta.</p></div>
-    <div class="stack-form">
-      <div class="aside-note"><span>i</span><p>Ejemplo: <code>PUBLIC_BASE_URL=https://tubarberia.com</code></p></div>
-      <div class="aside-note"><span>i</span><p>Si ya estás detrás de proxy HTTPS, la app respeta <code>X-Forwarded-Proto/Host</code>.</p></div>
+    <div class="side-form-head">
+      <div class="eyebrow"><span class="eyebrow-line"></span> USO EN RECEPCIÓN</div>
+      <h2>Comparte la reserva</h2>
+      <p>El QR lleva al cliente directo al formulario público de reserva.</p>
+    </div>
+    <div class="stack-form qr-steps">
+      <div class="qr-step"><span class="qr-step-num">1</span><p>Descarga o imprime el QR y colócalo en recepción, mostrador o redes.</p></div>
+      <div class="qr-step"><span class="qr-step-num">2</span><p>El cliente escanea, elige servicio, barbero, fecha y hora disponible.</p></div>
+      <div class="qr-step"><span class="qr-step-num">3</span><p>La cita queda confirmada automáticamente si el horario sigue libre.</p></div>
+
+      <div class="aside-note {{ 'aside-note-warn' if not public_base_set or is_local_url or is_insecure_public else '' }}">
+        <span>{{ '!' if not public_base_set or is_local_url or is_insecure_public else 'i' }}</span>
+        <p>
+          {% if not public_base_set %}
+            Falta <code>PUBLIC_BASE_URL</code>. En Render configura: <code>PUBLIC_BASE_URL=https://programaci-niii.onrender.com</code>.
+          {% elif is_local_url %}
+            El QR apunta a una URL local. Para celulares fuera de tu red, usa tu dominio público en <code>PUBLIC_BASE_URL</code>.
+          {% elif is_insecure_public %}
+            El QR usa HTTP. Para producción configura una URL HTTPS en <code>PUBLIC_BASE_URL</code>.
+          {% else %}
+            Dominio público configurado: <code>{{ public_base_url }}</code>.
+          {% endif %}
+        </p>
+      </div>
+      <div class="aside-note"><span>i</span><p>Si estás detrás de proxy HTTPS, la app también respeta <code>X-Forwarded-Proto</code> y <code>X-Forwarded-Host</code>.</p></div>
     </div>
   </article>
 </section>

@@ -20,6 +20,28 @@
 
     document.querySelectorAll('[data-print]').forEach((btn) => btn.addEventListener('click', () => window.print()));
 
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.copyTarget || '');
+        if (!target) return;
+        const value = target.value || target.textContent || '';
+        const feedback = document.getElementById('qr-copy-feedback');
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(value);
+          } else {
+            target.select?.();
+            document.execCommand('copy');
+          }
+          btn.textContent = 'Enlace copiado';
+          if (feedback) feedback.textContent = 'Enlace copiado al portapapeles.';
+          setTimeout(() => { btn.textContent = 'Copiar enlace'; if (feedback) feedback.textContent = ''; }, 2200);
+        } catch {
+          if (feedback) feedback.textContent = 'No se pudo copiar automáticamente. Copia la URL manualmente.';
+        }
+      });
+    });
+
     const form = document.querySelector('[data-appointment-form]');
     if (!form) return;
     const service = form.querySelector('[data-service-select]');
