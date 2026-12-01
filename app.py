@@ -96,9 +96,9 @@ def _seed_demo_data(db) -> None:
         return
 
     barbers = [
-        Barber(name="Mateo Ríos", phone="+52 55 0101 1020", specialty="Corte clásico y tijera"),
-        Barber(name="Diego Luna", phone="+52 55 0101 2030", specialty="Degradados y diseño"),
-        Barber(name="Iván Cruz", phone="+52 55 0101 3040", specialty="Barba y afeitado"),
+        Barber(name="Mateo Ríos", phone="+503 7001 1020", specialty="Corte clásico y tijera"),
+        Barber(name="Diego Luna", phone="+503 7001 2030", specialty="Degradados y diseño"),
+        Barber(name="Iván Cruz", phone="+503 7001 3040", specialty="Barba y afeitado"),
     ]
     services = [
         Service(name="Corte clásico", description="Corte a tijera o máquina", duration_min=45, price=Decimal("5.50")),
@@ -107,10 +107,10 @@ def _seed_demo_data(db) -> None:
         Service(name="Degradado", description="Fade y acabado a detalle", duration_min=50, price=Decimal("6.50")),
     ]
     clients = [
-        Client(name="Santiago Torres", phone="+52 55 1234 5678", email="santiago@example.com", notes="Prefiere tijera en la parte superior"),
-        Client(name="Emiliano Vega", phone="+52 55 2345 6789", email="emiliano@example.com"),
-        Client(name="Nicolás Flores", phone="+52 55 3456 7890", email="nicolas@example.com"),
-        Client(name="Andrés Salas", phone="+52 55 4567 8901", email="andres@example.com"),
+        Client(name="Santiago Torres", phone="+503 7000 5678", email="santiago@example.com", notes="Prefiere tijera en la parte superior"),
+        Client(name="Emiliano Vega", phone="+503 7001 6789", email="emiliano@example.com"),
+        Client(name="Nicolás Flores", phone="+503 7002 7890", email="nicolas@example.com"),
+        Client(name="Andrés Salas", phone="+503 7003 8901", email="andres@example.com"),
     ]
     db.add_all(barbers + services + clients)
     db.flush()
@@ -126,7 +126,7 @@ def _seed_demo_data(db) -> None:
     db.add_all(demo_appointments)
 
 
-def _sync_service_prices(db) -> None:
+def _sync_catalog_values(db) -> None:
     price_by_name = {
         "Corte clásico": Decimal("5.50"),
         "Corte + barba": Decimal("7.00"),
@@ -137,13 +137,32 @@ def _sync_service_prices(db) -> None:
         if service.name in price_by_name:
             service.price = price_by_name[service.name]
 
+    phone_by_name = {
+        "Mateo Ríos": "+503 7001 1020",
+        "Diego Luna": "+503 7001 2030",
+        "Iván Cruz": "+503 7001 3040",
+    }
+    for barber in db.scalars(select(Barber)).all():
+        if barber.name in phone_by_name:
+            barber.phone = phone_by_name[barber.name]
+
+    client_phone_by_name = {
+        "Santiago Torres": "+503 7000 5678",
+        "Emiliano Vega": "+503 7001 6789",
+        "Nicolás Flores": "+503 7002 7890",
+        "Andrés Salas": "+503 7003 8901",
+    }
+    for client in db.scalars(select(Client)).all():
+        if client.name in client_phone_by_name:
+            client.phone = client_phone_by_name[client.name]
+
 
 def initialize_database() -> None:
     Base.metadata.create_all(bind=engine)
     try:
         with SessionLocal.begin() as db:
             _seed_demo_data(db)
-            _sync_service_prices(db)
+            _sync_catalog_values(db)
     except IntegrityError:
         # Otro worker insertó la clave de siembra única primero.
         app.logger.info("La siembra inicial fue completada por otro proceso")

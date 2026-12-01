@@ -89,7 +89,7 @@ class BarberiaFlowsTest(unittest.TestCase):
         self.assertIn("$880.25", report.get_data(as_text=True))
 
     def test_client_create_and_search(self):
-        created = self.client.post("/clientes", data=self.post_data({"name": "Cliente de prueba", "phone": "+52 55 9999 8888", "email": "prueba@example.com", "notes": "Sin cambios en datos de producción"}), follow_redirects=False)
+        created = self.client.post("/clientes", data=self.post_data({"name": "Cliente de prueba", "phone": "+503 7000 6666", "email": "prueba@example.com", "notes": "Sin cambios en datos de producción"}), follow_redirects=False)
         self.assertEqual(created.status_code, 302)
         found = self.client.get("/clientes?q=Cliente+de+prueba")
         self.assertEqual(found.status_code, 200)
@@ -222,7 +222,7 @@ class BarberiaFlowsTest(unittest.TestCase):
         start = (business_now() + timedelta(days=21)).replace(hour=10, minute=0, second=0, microsecond=0)
         payload = self.post_data({
             "name": "Cliente Web",
-            "phone": "+52 55 1111 2222",
+            "phone": "+503 7000 2222",
             "email": "web@example.com",
             "service_id": str(service.id),
             "barber_id": str(barber.id),
@@ -246,7 +246,7 @@ class BarberiaFlowsTest(unittest.TestCase):
         start = (business_now() + timedelta(days=22)).replace(hour=11, minute=0, second=0, microsecond=0)
         payload = self.post_data({
             "name": "Cliente Uno",
-            "phone": "+52 55 3333 4444",
+            "phone": "+503 7000 4444",
             "email": "uno@example.com",
             "service_id": str(service.id),
             "barber_id": str(barber.id),
@@ -256,7 +256,7 @@ class BarberiaFlowsTest(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         payload2 = self.post_data({
             "name": "Cliente Dos",
-            "phone": "+52 55 5555 6666",
+            "phone": "+503 7000 6666",
             "email": "dos@example.com",
             "service_id": str(service.id),
             "barber_id": str(barber.id),
