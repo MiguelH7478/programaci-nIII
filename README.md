@@ -14,6 +14,8 @@ MARLON MOISES SEGOVIA HENRRIQUEZ SMTR171725
 
 # Sistema de Barbería
 
+**Manual de usuario:** [Manual_de_usuario_CITA_AGIL.pdf](Manual_de_usuario_CITA_AGIL.pdf) · **Base de datos:** `instance/barberia.db` (SQLite, con datos de ejemplo)
+
 Aplicación de gestión construida sobre la estructura Flask/Jinja del repositorio original `MiguelH7478/programaci-nIII` («Mi humilde aportación al proyecto»). Incluye agenda, citas, clientes, servicios, barberos y reportes en español.
 
 ## Ejecución rápida
@@ -39,7 +41,7 @@ python app.py
 
 ## Base de datos y zona horaria
 
-En el proyecto gestionado, `DATABASE_URL` apunta a la base MySQL persistente. Se configura TLS al usar MySQL. Las citas guardan su fecha y hora como hora local del negocio (sin conversión automática entre husos). Configura `BARBERIA_TIMEZONE` con una zona IANA adecuada a la barbería; el valor predeterminado es `America/Chicago`. La clave de sesión puede fijarse mediante `SECRET_KEY`; el sitio no implementa autenticación.
+En el proyecto gestionado, `DATABASE_URL` apunta a la base MySQL persistente. Se configura TLS al usar MySQL. Las citas guardan su fecha y hora como hora local del negocio (sin conversión automática entre husos). Configura `BARBERIA_TIMEZONE` con una zona IANA adecuada a la barbería; el valor predeterminado es `America/El_Salvador`. La clave de sesión puede fijarse mediante `SECRET_KEY`; el sitio no implementa autenticación.
 
 Las cookies de sesión usan `SameSite=Lax` y no son `Secure` por defecto, para que los formularios funcionen en `http://127.0.0.1:3000`. En un despliegue HTTPS configura `SESSION_COOKIE_SECURE=true`. Si necesitas `SameSite=None` (por ejemplo, para integrar la app en un iframe de otro sitio), define `SESSION_COOKIE_SAMESITE=None`; en ese caso la app fuerza cookies `Secure` porque los navegadores lo exigen.
 

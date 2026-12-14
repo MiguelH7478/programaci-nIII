@@ -57,6 +57,15 @@ class BarberiaFlowsTest(unittest.TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
 
+    def test_appointment_notes_are_saved(self):
+        with SessionLocal() as db:
+            barber_id = db.scalar(select(Barber.id).order_by(Barber.id))
+        start = (business_now() + timedelta(days=30)).replace(hour=9, minute=0)
+        self.client.post("/citas/nueva", data=self.appointment_payload(start, barber_id))
+        with SessionLocal() as db:
+            saved = db.scalar(select(Appointment).where(Appointment.starts_at == start))
+        self.assertEqual(saved.notes, "Cita de prueba aislada")
+
     def test_csrf_blocks_post_without_token(self):
         response = self.client.post("/clientes", data={"name": "Sin token", "phone": "123"})
         self.assertEqual(response.status_code, 400)

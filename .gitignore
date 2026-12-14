@@ -9,6 +9,8 @@ env/
 
 # SQLite
 *.db
+# Base de datos de ejemplo que se entrega con el proyecto
+!instance/barberia.db
 database.db
 
 # Environment
